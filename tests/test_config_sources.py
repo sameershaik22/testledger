@@ -67,6 +67,54 @@ def test_ci_source_models_require_connection_identifiers(
         _load_source_config(tmp_path, source, incomplete)
 
 
+@pytest.mark.parametrize(("source", "minimal", "limit_field", "_default"), SOURCE_CASES)
+def test_ci_source_models_require_positive_limits(
+    tmp_path: Path, source: str, minimal: dict, limit_field: str, _default: int
+) -> None:
+    with pytest.raises(BadParameter, match=re.escape(f"sources.{source}.{limit_field}")):
+        _load_source_config(tmp_path, source, {**minimal, limit_field: 0})
+
+
+@pytest.mark.parametrize(
+    ("source", "values", "field"),
+    [
+        ("github", {"repo": "acme"}, "repo"),
+        ("gitlab", {"project": "acme"}, "project"),
+    ],
+)
+def test_ci_source_models_validate_repository_identifiers(
+    tmp_path: Path, source: str, values: dict, field: str
+) -> None:
+    with pytest.raises(BadParameter, match=re.escape(f"sources.{source}.{field}")):
+        _load_source_config(tmp_path, source, values)
+
+
+def test_ci_source_models_keep_existing_environment_defaults(tmp_path: Path) -> None:
+    github = _load_source_config(tmp_path, "github", {"repo": "acme/shop"}).sources.github
+    assert github is not None
+    assert (github.workflow, github.token_env, github.artifact_name_contains) == (
+        None,
+        "GITHUB_TOKEN",
+        "test",
+    )
+
+    gitlab = _load_source_config(tmp_path, "gitlab", {"project": "acme/shop"}).sources.gitlab
+    assert gitlab is not None
+    assert (gitlab.url, gitlab.token_env) == ("https://gitlab.com", "GITLAB_TOKEN")
+
+    jenkins = _load_source_config(
+        tmp_path, "jenkins", {"url": "https://ci.example.com", "job": "shop/main"}
+    ).sources.jenkins
+    assert jenkins is not None
+    assert (jenkins.user_env, jenkins.token_env) == ("JENKINS_USER", "JENKINS_TOKEN")
+
+    azure = _load_source_config(
+        tmp_path, "azure_devops", {"org_url": "https://dev.azure.com/acme", "project": "shop"}
+    ).sources.azure_devops
+    assert azure is not None
+    assert (azure.definition, azure.token_env) == (None, "AZURE_DEVOPS_TOKEN")
+
+
 def test_init_and_demo_style_configs_still_load(tmp_path: Path) -> None:
     init_path = tmp_path / "init.yml"
     init_path.write_text(Config().dump_example(), encoding="utf-8")

@@ -8,10 +8,10 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Any, Literal
+from typing import Literal
 
 import yaml
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 DEFAULT_FIX_COMMIT_PATTERN = r"\b(fix|fixes|fixed|bug|hotfix|regression|defect|patch)\b"
 DEFAULT_TEST_PATH_PATTERNS = [
@@ -93,6 +93,41 @@ class Narrative(BaseModel):
     timeout_s: float = 60.0
 
 
+class _StrictCISource(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class GitHubSource(_StrictCISource):
+    repo: str = Field(pattern=r"^[^/\\s]+/[^/\\s]+$", description="Repository in owner/name form")
+    workflow: str | None = None
+    token_env: str = "GITHUB_TOKEN"
+    max_runs: int = Field(default=200, gt=0)
+    artifact_name_contains: str = "test"
+
+
+class GitLabSource(_StrictCISource):
+    project: str = Field(pattern=r"^(?:\\d+|[^/\\s]+/[^/\\s]+)$")
+    url: str = "https://gitlab.com"
+    token_env: str = "GITLAB_TOKEN"
+    max_pipelines: int = Field(default=100, gt=0)
+
+
+class JenkinsSource(_StrictCISource):
+    url: str
+    job: str
+    user_env: str = "JENKINS_USER"
+    token_env: str = "JENKINS_TOKEN"
+    max_builds: int = Field(default=100, gt=0)
+
+
+class AzureDevOpsSource(_StrictCISource):
+    org_url: str
+    project: str
+    definition: int | None = Field(default=None, gt=0)
+    token_env: str = "AZURE_DEVOPS_TOKEN"
+    max_builds: int = Field(default=100, gt=0)
+
+
 class Sources(BaseModel):
     junit_globs: list[str] = Field(
         default_factory=lambda: [
@@ -124,23 +159,10 @@ class Sources(BaseModel):
         description="Path to a CODEOWNERS file (relative to git_repo), 'auto' to look in "
         ".github/, the repo root and docs/ (GitHub's order), or null to disable team grouping",
     )
-    github: dict[str, Any] | None = Field(
-        default=None,
-        description="{'repo': 'owner/name', 'workflow': 'ci.yml', 'token_env': 'GITHUB_TOKEN', 'max_runs': 200}",
-    )
-    gitlab: dict[str, Any] | None = Field(
-        default=None,
-        description="{'url': 'https://gitlab.com', 'project': 'group/project', "
-        "'token_env': 'GITLAB_TOKEN', 'max_pipelines': 100}",
-    )
-    jenkins: dict[str, Any] | None = Field(
-        default=None,
-        description="{'url': 'https://ci.acme.com', 'job': 'acme-main', 'user_env': 'JENKINS_USER', 'token_env': 'JENKINS_TOKEN', 'max_builds': 100}",
-    )
-    azure_devops: dict[str, Any] | None = Field(
-        default=None,
-        description="{'org_url': 'https://dev.azure.com/acme', 'project': 'shop', 'definition': 12, 'token_env': 'AZURE_DEVOPS_TOKEN', 'max_builds': 100}",
-    )
+    github: GitHubSource | None = None
+    gitlab: GitLabSource | None = None
+    jenkins: JenkinsSource | None = None
+    azure_devops: AzureDevOpsSource | None = None
 
     @field_validator("fix_commit_pattern")
     @classmethod

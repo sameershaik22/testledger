@@ -98,7 +98,7 @@ class _StrictCISource(BaseModel):
 
 
 class GitHubSource(_StrictCISource):
-    repo: str = Field(pattern=r"^[^/\\s]+/[^/\\s]+$", description="Repository in owner/name form")
+    repo: str = Field(pattern=r"^[^/\s]+/[^/\s]+$", description="Repository in owner/name form")
     workflow: str | None = None
     token_env: str = "GITHUB_TOKEN"
     max_runs: int = Field(default=200, gt=0)
@@ -106,7 +106,7 @@ class GitHubSource(_StrictCISource):
 
 
 class GitLabSource(_StrictCISource):
-    project: str = Field(pattern=r"^(?:\\d+|[^/\\s]+/[^/\\s]+)$")
+    project: str = Field(pattern=r"^(?:\d+|[^/\s]+/[^/\s]+)$")
     url: str = "https://gitlab.com"
     token_env: str = "GITLAB_TOKEN"
     max_pipelines: int = Field(default=100, gt=0)

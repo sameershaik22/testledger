@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+- CI source configuration now validates required fields, rejects unknown keys and invalid run limits, and reports errors before ingestion (#62).
+
 ### Changed
 - The README's GitHub Action example uses the Marketplace action, `surkuar/testledger-action` (#53).
 - The README installs from PyPI (`pip install testledger`), shows a PyPI badge and the dashboard screenshot.

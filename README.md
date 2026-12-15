@@ -88,11 +88,11 @@ When you use the GitHub Actions or Jenkins ingesters this metadata comes from th
 | Cucumber JSON (jvm / ruby / js) | `sources.cucumber_globs` | scenario = test, outline rows distinct |
 | Allure results (JUnit 5, TestNG, pytest, Playwright, …) | `sources.allure_globs` | one `allure-results/` folder = one run; retries (same `historyId`) = reruns |
 | Git history | `sources.git_repo` | maintenance churn on test files; fix-commit detection for value credit |
-| GitHub Actions | `sources.github` | run history + artifacts via REST API, `run_attempt` = rerun |
+| GitHub Actions | `sources.github` | `repo` required (`owner/name`); optional `workflow`; `token_env` (`GITHUB_TOKEN`); `max_runs` (> 0, default 200); `artifact_name_contains` (default `test`) |
 | NUnit 3 XML | `sources.junit_globs` | `TestResult.xml`; NUnit 2 exports are rejected with an explicit error; NUnit has no source path, so `file` is approximated from the class namespace (`Shop.Tests` becomes `Shop/Tests.cs`) |
-| GitLab CI | `sources.gitlab` | finished pipelines' test reports (newest `max_pipelines`); same SHA + ref + job in a later `push`/`web`/`api`/`trigger` pipeline = rerun (merge-request and scheduled pipelines are separate); job retries inside one pipeline and child pipelines are not seen; supports self-hosted URLs |
-| Jenkins | `sources.jenkins` | build history + `testReport` JSON; same SHA in consecutive builds = rerun |
-| Azure DevOps Pipelines | `sources.azure_devops` | builds + test runs via REST API (`api-version=7.1`); a test run is keyed on its build, stage, phase and job, and a retried stage or job, or a later build of the same pipeline on the same SHA, = rerun. Azure gives no source path (only the assembly), so `file` is empty: path-based layer rules, churn and AI-test detection do not apply |
+| GitLab CI | `sources.gitlab` | `project` required (group/project or numeric id); `url` (default `https://gitlab.com`); `token_env` (`GITLAB_TOKEN`); `max_pipelines` (> 0, default 100). Reads finished pipeline test reports; self-hosted URLs are supported. |
+| Jenkins | `sources.jenkins` | `url` and `job` required; `user_env` (`JENKINS_USER`); `token_env` (`JENKINS_TOKEN`); `max_builds` (> 0, default 100). Reads build history + `testReport` JSON. |
+| Azure DevOps Pipelines | `sources.azure_devops` | `org_url` and `project` required; optional `definition` (> 0); `token_env` (`AZURE_DEVOPS_TOKEN`); `max_builds` (> 0, default 100). Reads builds + test runs via REST API (`api-version=7.1`); Azure provides assembly, not source paths. |
 | Mutation reports | `--mutation` | PIT XML, Stryker JSON, or `{file: score}` JSON |
 
 ## How it works (short version)
@@ -175,9 +175,10 @@ sources:
                                     # Needs a `file` path in the reports; Maven Surefire writes none, so Java tests stay unowned.
   cucumber_globs: ["**/cucumber*.json"]
   git_repo: "."
-  github: { repo: "acme/shop", workflow: "ci.yml", token_env: "GITHUB_TOKEN", max_runs: 200 }
-  jenkins: { url: "https://ci.acme.com", job: "shop/main", user_env: "JENKINS_USER", token_env: "JENKINS_TOKEN" }
-  azure_devops: { org_url: "https://dev.azure.com/acme", project: "shop", definition: 12, token_env: "AZURE_DEVOPS_TOKEN" }
+  github: { repo: "acme/shop", workflow: "ci.yml", token_env: "GITHUB_TOKEN", max_runs: 200, artifact_name_contains: "test" }
+  gitlab: { project: "group/shop", url: "https://gitlab.com", token_env: "GITLAB_TOKEN", max_pipelines: 100 }
+  jenkins: { url: "https://ci.acme.com", job: "shop/main", user_env: "JENKINS_USER", token_env: "JENKINS_TOKEN", max_builds: 100 }
+  azure_devops: { org_url: "https://dev.azure.com/acme", project: "shop", definition: 12, token_env: "AZURE_DEVOPS_TOKEN", max_builds: 100 }
 ```
 
 ## Why this exists
